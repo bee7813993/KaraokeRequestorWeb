@@ -16,7 +16,7 @@ function getallrequest_fromdb($db) {
  *  - 1周目: 入れた順番（ターン[0]末尾に追加）
  *  - 同一人物が2つ入れていても別の人は1周目扱い（ターン[0]末尾）
  *  - 2周目以降: 1つ前の周と同じ順番
- *  - 2周目以降の新規参加者: 未再生先頭へ
+ *  - 2周目以降の新規参加者: 未再生先頭へ（先に来た新規参加者がいればその後ろ。予約した順に並ぶ）
  *  - 途中参加者の2曲目以降: 最後に登場した周の次へ（標準）
  *    request_automove_midjoin_first=1 時は旧動作（本人を含まない最初の周へ割り込み =
  *    途中参加者ができるだけ早い周で歌える）
@@ -264,13 +264,19 @@ class MoveItem {
         return $last;
     }
 
-    // history内のinsert_floor後の最初の未再生reqorderを返す
+    // history内のinsert_floor後の最初の未再生reqorderを返す。
+    // ただし未再生の先頭に、先に来た新規参加者の初めての曲（その歌い手がhistoryに初めて
+    // 登場する曲）が並んでいるときは、その後ろを返す。新規参加者どうしは予約した順に並び、
+    // 後から来た人が先に来た人を追い越さない。
     private function _first_unplayed_reqorder_after($history, $insert_floor) {
+        $seen_singers = array();
         foreach ($history as $r) {
+            $is_first_song = !in_array($r['singer'], $seen_singers, true);
+            $seen_singers[] = $r['singer'];
             if ($r['reqorder'] <= $insert_floor) continue;
-            if ($r['nowplaying'] === '未再生') {
-                return $r['reqorder'];
-            }
+            if ($r['nowplaying'] !== '未再生') continue;
+            if ($is_first_song) continue;
+            return $r['reqorder'];
         }
         return $this->_end_of_unplayed($history, $insert_floor) + 1;
     }

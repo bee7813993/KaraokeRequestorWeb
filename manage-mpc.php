@@ -1379,6 +1379,20 @@ while(1){
      $l_kind=$row['kind'];
      $l_playtimes=$row['playtimes'];
      $l_nowplaying=$row['nowplaying'];
+
+     // 次の曲を選んだら、すぐに「再生中」にする。
+     // 再生開始の処理（ファイルの検索、プレーヤーの起動、音量や音声トラックの設定など）には
+     // 数秒から十数秒かかり、その間「未再生」のままだと、自動並べ替えで新しいリクエストが
+     // この曲より前に入ってしまう。
+     // $l_nowplaying は選んだ時点の値のままにしておき、このあとの分岐は従来どおり再生開始の処理へ進む。
+     if($l_nowplaying === '未再生'){
+         $sql = "UPDATE requesttable set nowplaying = \"再生中\" WHERE id = $l_id AND nowplaying = '未再生' ";
+         $ret = $db->exec($sql);
+         if ($ret === false) {
+             logtocmd("再生中 への変更に失敗しました。<br>");
+         }
+         notify_requestlist_update();
+     }
      //$select->closeCursor();
 
      //config 再読込
