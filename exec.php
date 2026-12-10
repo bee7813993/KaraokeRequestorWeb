@@ -135,7 +135,8 @@ if(mb_strlen($l_freesinger) > 256 ) die();
 
 // 会の終わり (区切り) を超える予約は断る (管理画面で「超える予約を受け付けない」にしたとき)。
 // 曲の長さが分からない予約 (duration=0: URL指定・小休止など) は判定せずに受け付ける。
-// 応答ヘッダーを送るため、出力 (この下の ?> の後の改行) より前で判定する
+// 応答ヘッダーを送るため、出力 (この PHP ブロックを閉じた後の改行) より前で判定する
+// (注意: // のコメントの中に PHP の閉じタグを書くと、そこでブロックが閉じてしまう)
 require_once 'function_session_end.php';
 $session_end_reject = session_end_reject_reason($db, $config_ini, $l_duration,
     is_numeric($selectid) ? (int)$selectid : null);
