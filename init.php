@@ -327,6 +327,9 @@ print '</pre>';
      <a href="#requestlist" class="menulink" > リクエスト一覧画面 </a>
     </li>
     <li class="menu">
+     <a href="#sessionend" class="menulink" > 会の終わり（区切り） </a>
+    </li>
+    <li class="menu">
      <a href="#bgcolor_t" class="menulink" > ページ背景色 </a>
     </li>
     <li class="menu">
@@ -832,6 +835,39 @@ print ' value="10" ';
              $bgcolor=urldecode($config_ini["bgcolor"]);
       }
   ?>
+</div></div>
+
+<div class="card cfg-card mb-4"><div class="card-body">
+<!---- 会の終わり (区切り) ----->
+  <?php
+      require_once 'function_session_end.php';
+      $session_end_at_value = urldecode($config_ini['session_end_at'] ?? '');
+      $session_end_limit = (($config_ini['session_end_limit'] ?? '') == 1);
+      // 設定はあるが、過ぎて時間がたったため無効になっている
+      $session_end_expired = (trim($session_end_at_value) !== '' && session_end_config($config_ini) === null);
+  ?>
+  <div class="mb-3">
+    <h3 id="sessionend" class="radio form-label menulink"> 会の終わり（区切り） </h3>
+    <label class="form-label"><small>予約一覧（Web・アプリ）に、この日時までの残り時間と、予約が収まるかの見込みを表示します。空欄にすると表示しません。区切りを過ぎて 3 時間たつと、設定は無効になります。</small></label>
+    <div class="d-flex gap-2 align-items-center">
+      <input type="datetime-local" name="session_end_at" id="session_end_at" class="form-control" style="max-width: 16rem;"
+        value="<?php echo htmlspecialchars($session_end_at_value, ENT_QUOTES, 'UTF-8'); ?>" />
+      <button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('session_end_at').value = '';">クリア</button>
+    </div>
+<?php if ($session_end_expired) { ?>
+    <div class="form-text text-danger">この日時は過ぎて 3 時間以上たったため、いまは無効です。</div>
+<?php } ?>
+  </div>
+  <div class="mb-3">
+    <h4 class="radio form-label"> 区切りを超える予約 </h4>
+    <label class="form-label"><small>「受け付けない」にすると、再生中の曲の残り・未再生の曲の長さの合計・予約する曲の長さを足して区切りを超える予約を断ります。曲の長さが分からない予約（URL指定・小休止など）は受け付けます。</small></label>
+    <label class="radio-inline">
+      <input type="radio" name="session_end_limit" value="1" <?php print $session_end_limit ? 'checked' : ''; ?> /> 受け付けない
+    </label>
+    <label class="radio-inline">
+      <input type="radio" name="session_end_limit" value="2" <?php print !$session_end_limit ? 'checked' : ''; ?> /> 受け付ける（表示だけ）
+    </label>
+  </div>
 </div></div>
 
 <div class="card cfg-card mb-4"><div class="card-body">

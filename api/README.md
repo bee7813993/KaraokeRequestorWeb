@@ -191,11 +191,19 @@ ListerDB 未設定時は 503。
     "nowplaying": "未再生", "track": 0, "keychange": 0, "audiodelay": 0,
     "duration": 245, "volume": -1, "position": 3 } ],
   "total": 3, "has_more": false,
-  "remaining_count": 2, "remaining_seconds": 483 }
+  "remaining_count": 2, "remaining_seconds": 483,
+  "session_end": { "end_at": 1766581200, "label": "22:00", "limit": true,
+    "seconds_left": 2700, "queue_seconds": 1900 } }
 ```
 
 - シークレット予約は `display_name` が伏せ字テキストになる
 - `fullpath` は含まれない → 必要なら下記の1件詳細を使う
+- `session_end` は会の終わり (区切り)。管理画面 (`init.php`) で設定されていない・過ぎて 3 時間たった場合は `null`
+  - `end_at`: 区切りの日時 (unix 秒) / `label`: 表示用の時刻 (今日なら `22:00`、別の日は `12/25 01:00`)
+  - `limit`: true なら区切りを超える予約を `exec.php` が断る
+  - `seconds_left`: 区切りまでの秒数 (サーバー時刻基準。過ぎていれば負)
+  - `queue_seconds`: 予約が全部終わるまでの見込み秒数 (再生中の曲の残り + 未再生の曲の長さの合計。長さ不明の曲は 0)。
+    `seconds_left - queue_seconds` が空き時間 (負なら区切りを超えている)
 
 ### GET /change.php?format=json&id=N — 予約1件詳細
 
@@ -266,6 +274,11 @@ ListerDB 未設定時は 503。
 
 補足: 「もう一度リクエスト」は保存済み `songfile` で `/api/search.php` を再検索し、
 ヒットした現在の `fullpath` を使って投稿する（フォルダ移動に強い方式）。
+
+会の終わり (区切り) を超える予約は断られる (管理画面で「区切りを超える予約: 受け付けない」のとき)。
+再生中の曲の残り + 未再生の曲の長さの合計 + `duration` が区切りを超えると、
+**HTTP 409** + `{"error": "利用者向けの理由", "reason": "session_end"}` を返す (XHR 以外は理由の HTML)。
+`duration` が 0 (長さ不明) の予約は判定せずに受け付ける。差し替え (`selectid`) はその予約の今の長さを除いて判定する。
 
 ### GET /api/request_delete.php — 予約削除
 
@@ -428,6 +441,7 @@ GET/POST /api/mypage.php?action=<action>&userid=<UUID>&...
 
 - `exec.php` の XHR 応答は先頭に改行を含む → パース前に trim すること
 - `exec.php` は不正な `kind` や文字数制限超過を `die()` で拒否するため **HTTP 200 + 空応答**になる → `newid` が取れなければ失敗として扱うこと
+- `exec.php` は会の終わり (区切り) を超える予約を **HTTP 409 + `{"error": ...}`** で断る → 理由の文をそのまま利用者に見せてよい
 - `get_playingstatus_json.php` はプレイヤー停止中に空応答 → 「空 = 停止中」として扱う
 - CORS ヘッダは未対応 (同一オリジンまたはネイティブアプリの HTTP クライアントから利用する想定)
 - `nowplaying` の出力は日本語文字列 (数値コード化は保留中の将来課題)

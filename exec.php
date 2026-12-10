@@ -133,6 +133,29 @@ if(mb_strlen($l_filename) > 2048 ) die();
 if(mb_strlen($l_singer) > 256 ) die();
 if(mb_strlen($l_freesinger) > 256 ) die();
 
+// 会の終わり (区切り) を超える予約は断る (管理画面で「超える予約を受け付けない」にしたとき)。
+// 曲の長さが分からない予約 (duration=0: URL指定・小休止など) は判定せずに受け付ける。
+// 応答ヘッダーを送るため、出力 (この下の ?> の後の改行) より前で判定する
+require_once 'function_session_end.php';
+$session_end_reject = session_end_reject_reason($db, $config_ini, $l_duration,
+    is_numeric($selectid) ? (int)$selectid : null);
+if ($session_end_reject !== null) {
+    if (isset($_SERVER['HTTP_X_REQUESTED_WITH'])
+        && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
+        // アプリ・Web の XHR 送信: 409 + {"error": 理由, "reason": "session_end"}
+        http_response_code(409);
+        header('Content-Type: application/json; charset=utf-8');
+        print json_encode(['error' => $session_end_reject, 'reason' => 'session_end'],
+            JSON_UNESCAPED_UNICODE);
+    } else {
+        http_response_code(409);
+        print '<!DOCTYPE html><html><head><meta charset="utf-8"><title>予約できません</title></head><body>'
+            . '<p>' . htmlspecialchars($session_end_reject, ENT_QUOTES, 'UTF-8') . '</p>'
+            . '<a href="requestlist_top.php">リクエストページに戻る</a></body></html>';
+    }
+    die();
+}
+
 
 // print("{$l_singer} さんの {$l_filename} を追加する予定。<br>");
 ?>
