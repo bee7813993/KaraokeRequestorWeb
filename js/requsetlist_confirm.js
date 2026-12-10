@@ -134,7 +134,17 @@ $(document).ready(function()
                     verifyAccepted(3);
                     return;
                 }
-                alert('Error : ' + errorThrown);
+                // 断られた理由をサーバーが返していれば (会の終わりを超える予約など) それを出す
+                var message = null;
+                try {
+                    var body = JSON.parse(XMLHttpRequest.responseText);
+                    if (body && body.error) {
+                        message = body.error;
+                    }
+                } catch (e) {
+                    // 理由の無い応答
+                }
+                alert(message ? message : 'Error : ' + errorThrown);
             }
         });
 

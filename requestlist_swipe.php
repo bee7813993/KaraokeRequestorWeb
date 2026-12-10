@@ -388,6 +388,8 @@ $requestlist_num = isset($config_ini['requestlist_num']) ? (int)$config_ini['req
 }
 .stats-item { white-space: nowrap; }
 .stats-val   { font-weight: bold; color: var(--color-text, #212529); }
+/* 会の終わり (区切り) を予約が超えている / 区切りを過ぎた */
+.stats-over, .stats-over .stats-val { color: var(--bs-danger, #dc3545); }
 
 /* カード左側（番号＋ドラッグハンドル） */
 .card-left {
@@ -474,6 +476,7 @@ if (!empty($config_ini['noticeof_listpage'])) {
   <span class="stats-item">総件数：<span class="stats-val" id="stat-total">-</span>件</span>
   <span class="stats-item">残り：<span class="stats-val" id="stat-remaining">-</span>件</span>
   <span class="stats-item">残り時間：<span class="stats-val" id="stat-remaining-time">-</span></span>
+  <span class="stats-item" id="stat-session-end" style="display:none"></span>
 </div>
 
 <div id="request-list"></div>
@@ -859,6 +862,50 @@ function updateStats(data) {
     if (el) el.textContent = data.remaining_count != null ? data.remaining_count : '-';
     el = document.getElementById('stat-remaining-time');
     if (el) el.textContent = formatRemainingTime(data.remaining_seconds);
+    updateSessionEnd(data.session_end);
+}
+
+/* 分の表示 (1時間5分 / 45分) */
+function formatMinutes(mins) {
+    var h = Math.floor(mins / 60);
+    var m = mins % 60;
+    return h > 0 ? h + '時間' + m + '分' : m + '分';
+}
+
+/*
+ * 次の会の終わり (区切り) までの残りと、予約が収まるかの見込み。
+ * se は api の session_end (管理画面で設定されていなければ null)。
+ *   休憩 18:00 まで：あと N 分 (空き 約 M 分 / 約 M 分オーバー)   ※名前が無ければ時刻だけ
+ *   予約が全部終わるまでの見込み = 再生中の曲の残り + 未再生の曲の長さ (長さ不明の曲は 0)
+ */
+function updateSessionEnd(se) {
+    var el = document.getElementById('stat-session-end');
+    if (!el) return;
+    if (!se) {
+        el.style.display = 'none';
+        return;
+    }
+    var title = se.name ? se.name + ' ' + se.label : se.label;
+    var text;
+    var over;
+    if (se.seconds_left < 0) {
+        text = (se.name ? title + ' を ' : se.label + ' の区切りを ')
+            + formatMinutes(Math.ceil(-se.seconds_left / 60)) + '過ぎました';
+        over = true;
+    } else {
+        var free = se.seconds_left - se.queue_seconds;
+        text = title + ' まで：あと ' + formatMinutes(Math.floor(se.seconds_left / 60))
+            + (free >= 0
+                ? '（空き 約' + formatMinutes(Math.floor(free / 60)) + '）'
+                : '（約' + formatMinutes(Math.ceil(-free / 60)) + 'オーバー）');
+        over = free < 0;
+    }
+    if (se.limit) {
+        text += '・超える予約は不可';
+    }
+    el.textContent = text;
+    el.className = 'stats-item' + (over ? ' stats-over' : '');
+    el.style.display = '';
 }
 
 function renderList(items, total, hasMore, data) {

@@ -14,11 +14,17 @@
  * @param int   $limit  取得件数 (0 なら全件)
  * @param int   $offset 取得開始位置
  * @return array ['items'=>array, 'total'=>int, 'has_more'=>bool,
- *                'remaining_count'=>int, 'remaining_seconds'=>int]
+ *                'remaining_count'=>int, 'remaining_seconds'=>int,
+ *                'session_end'=>array|null (会の終わり。function_session_end.php の session_end_summary)]
  * @throws PDOException DB エラー時
  */
 function build_requestlist_data($db, $config_ini, $limit = 0, $offset = 0)
 {
+    require_once __DIR__ . '/function_session_end.php';
+    // 「小休止を入れる」区切りの時刻を過ぎていたら、一覧を作る前に小休止を入れる
+    // (自動再生のループからも呼ぶ。二重には入らない)
+    session_end_auto_pause($db, $config_ini);
+
     global $user;
 
     $total = (int)$db->query("SELECT COUNT(*) FROM requesttable")->fetchColumn();
@@ -106,5 +112,7 @@ function build_requestlist_data($db, $config_ini, $limit = 0, $offset = 0)
         'has_more'          => $has_more,
         'remaining_count'   => $remaining_count,
         'remaining_seconds' => $remaining_seconds,
+        // 会の終わり (区切り)。管理画面で設定されていなければ null
+        'session_end'       => session_end_summary($db, $config_ini),
     ];
 }
