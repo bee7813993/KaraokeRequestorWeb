@@ -841,32 +841,70 @@ print ' value="10" ';
 <!---- 会の終わり (区切り) ----->
   <?php
       require_once 'function_session_end.php';
-      $session_end_at_value = urldecode($config_ini['session_end_at'] ?? '');
-      $session_end_limit = (($config_ini['session_end_limit'] ?? '') == 1);
-      // 設定はあるが、過ぎて時間がたったため無効になっている
-      $session_end_expired = (trim($session_end_at_value) !== '' && session_end_config($config_ini) === null);
+      $session_end_now = time();
+      // いま表示・判定に使っている区切り (次の区切り)
+      $session_end_active = session_end_config($config_ini, $session_end_now);
   ?>
   <div class="mb-3">
     <h3 id="sessionend" class="radio form-label menulink"> 会の終わり（区切り） </h3>
-    <label class="form-label"><small>予約一覧（Web・アプリ）に、この日時までの残り時間と、予約が収まるかの見込みを表示します。空欄にすると表示しません。区切りを過ぎて 3 時間たつと、設定は無効になります。</small></label>
-    <div class="d-flex gap-2 align-items-center">
-      <input type="datetime-local" name="session_end_at" id="session_end_at" class="form-control" style="max-width: 16rem;"
-        value="<?php echo htmlspecialchars($session_end_at_value, ENT_QUOTES, 'UTF-8'); ?>" />
-      <button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('session_end_at').value = '';">クリア</button>
+    <label class="form-label"><small>休憩や会の終わりの日時を <?php echo SESSION_END_SLOTS; ?> つまで登録できます。予約一覧（Web・アプリ）に、次の区切りまでの残り時間と、予約が収まるかの見込みを表示します。区切りを過ぎると次の区切りに切り替わり、最後の区切りは過ぎて 3 時間たつと表示しなくなります。日時が空欄の行は使いません。</small></label>
+    <div class="table-responsive">
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr><th>日時</th><th>名前（任意）</th><th class="text-center">超える予約を断る</th><th class="text-center">小休止を入れる</th><th></th></tr>
+      </thead>
+      <tbody>
+<?php
+for ($i = 1; $i <= SESSION_END_SLOTS; $i++) {
+    $se_at    = urldecode($config_ini["session_end{$i}_at"] ?? '');
+    $se_name  = urldecode($config_ini["session_end{$i}_name"] ?? '');
+    $se_limit = (($config_ini["session_end{$i}_limit"] ?? '') == 1);
+    $se_pause = (($config_ini["session_end{$i}_pause"] ?? '') == 1);
+    $se_time  = session_end_parse_datetime($se_at);
+    $se_state = '';
+    if ($se_time !== null) {
+        if ($session_end_active !== null && $session_end_active['slot'] === $i) {
+            $se_state = $se_time > $session_end_now
+                ? '<span class="badge bg-primary">次の区切り</span>'
+                : '<span class="badge bg-warning text-dark">過ぎています</span>';
+        } elseif ($se_time <= $session_end_now) {
+            $se_state = '<span class="badge bg-secondary">過ぎました</span>';
+        }
+    }
+?>
+        <tr>
+          <td>
+            <input type="datetime-local" name="session_end<?php echo $i; ?>_at" id="session_end<?php echo $i; ?>_at"
+              class="form-control form-control-sm" value="<?php echo htmlspecialchars($se_at, ENT_QUOTES, 'UTF-8'); ?>" />
+            <?php if ($se_state !== '') { echo '<div class="mt-1">' . $se_state . '</div>'; } ?>
+          </td>
+          <td>
+            <input type="text" name="session_end<?php echo $i; ?>_name" class="form-control form-control-sm" placeholder="休憩・終了など"
+              value="<?php echo htmlspecialchars($se_name, ENT_QUOTES, 'UTF-8'); ?>" />
+          </td>
+          <td class="text-center">
+            <!-- チェックを外したときも保存されるよう、同じ名前の hidden (2) を先に置く -->
+            <input type="hidden" name="session_end<?php echo $i; ?>_limit" value="2" />
+            <input type="checkbox" class="form-check-input" name="session_end<?php echo $i; ?>_limit" value="1" <?php print $se_limit ? 'checked' : ''; ?> />
+          </td>
+          <td class="text-center">
+            <input type="hidden" name="session_end<?php echo $i; ?>_pause" value="2" />
+            <input type="checkbox" class="form-check-input" name="session_end<?php echo $i; ?>_pause" value="1" <?php print $se_pause ? 'checked' : ''; ?> />
+          </td>
+          <td>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('session_end<?php echo $i; ?>_at').value = '';">クリア</button>
+          </td>
+        </tr>
+<?php
+}
+?>
+      </tbody>
+    </table>
     </div>
-<?php if ($session_end_expired) { ?>
-    <div class="form-text text-danger">この日時は過ぎて 3 時間以上たったため、いまは無効です。</div>
-<?php } ?>
-  </div>
-  <div class="mb-3">
-    <h4 class="radio form-label"> 区切りを超える予約 </h4>
-    <label class="form-label"><small>「受け付けない」にすると、再生中の曲の残り・未再生の曲の長さの合計・予約する曲の長さを足して区切りを超える予約を断ります。曲の長さが分からない予約（URL指定・小休止など）は受け付けます。</small></label>
-    <label class="radio-inline">
-      <input type="radio" name="session_end_limit" value="1" <?php print $session_end_limit ? 'checked' : ''; ?> /> 受け付けない
-    </label>
-    <label class="radio-inline">
-      <input type="radio" name="session_end_limit" value="2" <?php print !$session_end_limit ? 'checked' : ''; ?> /> 受け付ける（表示だけ）
-    </label>
+    <div class="form-text">
+      超える予約を断る: 再生中の曲の残り・未再生の曲の長さの合計・予約する曲の長さを足して、その区切りを超える予約を断ります。曲の長さが分からない予約（URL指定・小休止など）は受け付けます。<br />
+      小休止を入れる: その時刻になったら、再生中の曲の次に小休止を入れます（時刻から 30 分以内に、予約一覧の表示か自動再生が入れます）。小休止の表示名は区切りの名前です（空欄なら小休止の初期値）。
+    </div>
   </div>
 </div></div>
 

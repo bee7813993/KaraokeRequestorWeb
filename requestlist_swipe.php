@@ -873,9 +873,9 @@ function formatMinutes(mins) {
 }
 
 /*
- * 会の終わり (区切り) までの残りと、予約が収まるかの見込み。
+ * 次の会の終わり (区切り) までの残りと、予約が収まるかの見込み。
  * se は api の session_end (管理画面で設定されていなければ null)。
- *   区切りまで あと N 分 (空き 約 M 分 / 約 M 分オーバー)
+ *   休憩 18:00 まで：あと N 分 (空き 約 M 分 / 約 M 分オーバー)   ※名前が無ければ時刻だけ
  *   予約が全部終わるまでの見込み = 再生中の曲の残り + 未再生の曲の長さ (長さ不明の曲は 0)
  */
 function updateSessionEnd(se) {
@@ -885,14 +885,16 @@ function updateSessionEnd(se) {
         el.style.display = 'none';
         return;
     }
+    var title = se.name ? se.name + ' ' + se.label : se.label;
     var text;
     var over;
     if (se.seconds_left < 0) {
-        text = se.label + ' の区切りを ' + formatMinutes(Math.ceil(-se.seconds_left / 60)) + '過ぎました';
+        text = (se.name ? title + ' を ' : se.label + ' の区切りを ')
+            + formatMinutes(Math.ceil(-se.seconds_left / 60)) + '過ぎました';
         over = true;
     } else {
         var free = se.seconds_left - se.queue_seconds;
-        text = se.label + ' まで：あと ' + formatMinutes(Math.floor(se.seconds_left / 60))
+        text = title + ' まで：あと ' + formatMinutes(Math.floor(se.seconds_left / 60))
             + (free >= 0
                 ? '（空き 約' + formatMinutes(Math.floor(free / 60)) + '）'
                 : '（約' + formatMinutes(Math.ceil(-free / 60)) + 'オーバー）');

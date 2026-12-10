@@ -192,15 +192,18 @@ ListerDB 未設定時は 503。
     "duration": 245, "volume": -1, "position": 3 } ],
   "total": 3, "has_more": false,
   "remaining_count": 2, "remaining_seconds": 483,
-  "session_end": { "end_at": 1766581200, "label": "22:00", "limit": true,
+  "session_end": { "end_at": 1766581200, "label": "22:00", "name": "終了", "limit": true,
     "seconds_left": 2700, "queue_seconds": 1900 } }
 ```
 
 - シークレット予約は `display_name` が伏せ字テキストになる
 - `fullpath` は含まれない → 必要なら下記の1件詳細を使う
-- `session_end` は会の終わり (区切り)。管理画面 (`init.php`) で設定されていない・過ぎて 3 時間たった場合は `null`
+- `session_end` は次の会の終わり (区切り)。区切りは管理画面 (`init.php`) で 5 つまで登録でき、これから来る
+  いちばん近い区切りが入る (過ぎると次の区切りに切り替わる)。どれも過ぎていれば最後の区切りを過ぎて 3 時間まで
+  それが入り、その後や未設定なら `null`
   - `end_at`: 区切りの日時 (unix 秒) / `label`: 表示用の時刻 (今日なら `22:00`、別の日は `12/25 01:00`)
-  - `limit`: true なら区切りを超える予約を `exec.php` が断る
+  - `name`: 区切りの名前 (「休憩」「終了」など。無ければ `""`)
+  - `limit`: true ならこの区切りを超える予約を `exec.php` が断る
   - `seconds_left`: 区切りまでの秒数 (サーバー時刻基準。過ぎていれば負)
   - `queue_seconds`: 予約が全部終わるまでの見込み秒数 (再生中の曲の残り + 未再生の曲の長さの合計。長さ不明の曲は 0)。
     `seconds_left - queue_seconds` が空き時間 (負なら区切りを超えている)
@@ -275,7 +278,7 @@ ListerDB 未設定時は 503。
 補足: 「もう一度リクエスト」は保存済み `songfile` で `/api/search.php` を再検索し、
 ヒットした現在の `fullpath` を使って投稿する（フォルダ移動に強い方式）。
 
-会の終わり (区切り) を超える予約は断られる (管理画面で「区切りを超える予約: 受け付けない」のとき)。
+次の会の終わり (区切り) を超える予約は断られる (管理画面でその区切りを「超える予約を断る」にしたとき)。
 再生中の曲の残り + 未再生の曲の長さの合計 + `duration` が区切りを超えると、
 **HTTP 409** + `{"error": "利用者向けの理由", "reason": "session_end"}` を返す (XHR 以外は理由の HTML)。
 `duration` が 0 (長さ不明) の予約は判定せずに受け付ける。差し替え (`selectid`) はその予約の今の長さを除いて判定する。

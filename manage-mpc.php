@@ -1256,6 +1256,13 @@ while(1){
      }
      $playercommandname = basename($playerpath);
     logtocmd_dbg( '全体ループ開始:config読み込み完了'."\n");
+
+    // 会の終わり (区切り) で「小休止を入れる」にした時刻を過ぎていたら、次の曲を選ぶ前に
+    // 小休止を入れる (予約一覧の取得からも入る。二重には入らない)
+    require_once __DIR__ . '/function_session_end.php';
+    if (session_end_auto_pause($db, $config_ini) > 0) {
+        logtocmd("区切りの時刻になったため、小休止を入れました\n");
+    }
     
     
     $played = 5;  // 5:no next song wait sec. 1: played and next song wait sec.

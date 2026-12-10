@@ -21,6 +21,9 @@
 function build_requestlist_data($db, $config_ini, $limit = 0, $offset = 0)
 {
     require_once __DIR__ . '/function_session_end.php';
+    // 「小休止を入れる」区切りの時刻を過ぎていたら、一覧を作る前に小休止を入れる
+    // (自動再生のループからも呼ぶ。二重には入らない)
+    session_end_auto_pause($db, $config_ini);
 
     global $user;
 
