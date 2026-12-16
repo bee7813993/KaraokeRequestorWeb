@@ -440,6 +440,65 @@ GET/POST /api/mypage.php?action=<action>&userid=<UUID>&...
 
 ---
 
+## 管理者設定（アプリ連携 API）
+
+アプリ (ゆかナビ) の管理者設定画面から、設定画面 (`init.php`) と同じ `config.ini` を読み書きし、
+リクエストリストを操作する。対応サーバーは `capabilities` の `features.admin_config` が true。
+
+**認証**: 設定画面と同じ。Basic 認証のユーザー名 `admin` と設定画面パスワード (`configpass`。
+空ならどのパスワードでも通る)。サーバー PC 上からのアクセスはパスワードを省略できる。
+違えば **401** + `{"ok":false,"error":"管理者のパスワードが違います"}` (`WWW-Authenticate` は付けない)。
+easyauth (`easypass`) も他の API と同じく必要。
+
+### GET /api/admin_config.php — 項目一覧と今の値
+
+```json
+{ "ok": true, "data": {
+  "groups": [ { "id": "request", "title": "予約のルール", "description": "...",
+    "items": [ { "key": "nonamerequest", "type": "bool", "label": "...", "help": "...",
+                 "section": "", "value": false,
+                 "choices": [ {"value":"1","label":"許可する"}, {"value":"2","label":"許可しない"} ] } ] } ],
+  "actions": [ { "id": "list_clear", "label": "...", "description": "...", "confirm": "...",
+                 "danger": true, "long_running": false } ] } }
+```
+
+- `type`: `bool` / `choice` / `text` / `textarea` / `number` / `range` / `color` / `datetime` / `path` / `command`
+- `value`: `bool` は true/false、`number`・`range` は数、それ以外は文字 (URL デコード済み)
+- `choices`: `choice` の選択肢。`bool` では切り替えの表示名 (1 つ目がオン) を返すことがある
+- `min` / `max` / `step` / `placeholder` は必要な項目だけ
+- 項目の分類・見出し・説明は `admin_settings_schema.php` / `admin_settings_groups.php` で決める
+  (アプリは返した順に並べるので、項目を足してもアプリの更新は要らない)。パスワード類は含めない
+
+### POST /api/admin_config.php — 保存
+
+`values` に変えた項目だけを JSON で送る (`{"nonamerequest": true, "reloadtime": 30}`)。
+定義に無いキーや形の合わない値があれば 400 で全体を断る (一部だけ保存はしない)。
+保存後は GET と同じ応答を返す。
+
+### POST /api/admin_action.php — リクエストリストの操作
+
+| `action` | 内容 |
+|---|---|
+| `reset_unplayed` | すべての予約を未再生に戻す (`delete.php` の `resetstatus` と同じ) |
+| `update_durations` | 曲の長さを全件取り直す (`update_duration_all.php` と同じ。時間がかかる) |
+| `list_clear` | リクエストリストの全消去 (`listclear.php` と同じ。取り消せない) |
+
+`{ "ok": true, "data": { "action": "...", "message": "利用者向けの結果の文", ... } }`
+
+### /api/autoplay.php — 自動再生の開始・停止
+
+自動再生プログラム (設定の「自動再生プログラム」) の状態と開始・停止。処理は Web の
+自動起動プログラム制御 (`autoplayctrl.php`) と同じ。対応サーバーは `capabilities` の
+`features.autoplay_control` が true。状態の取得は誰でもでき、開始・停止は管理者 (上の認証) か、
+設定の「自動再生制御の一般ユーザーへの公開」(`autoplay_show`) が有効なら誰でもできる。
+
+- GET: `{ "available": bool, "running": bool, "can_control": bool }`
+  (`available` は Windows で自動再生プログラムが設定されているとき true)
+- POST `action=start|stop`: 開始・停止して、そのあとの状態を同じ形で返す (+ `message`)。
+  使えない環境は 400、操作できない人は 403
+
+---
+
 ## 既知の注意点
 
 - `exec.php` の XHR 応答は先頭に改行を含む → パース前に trim すること

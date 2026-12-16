@@ -179,33 +179,8 @@ if (isset($_GET['action']) && $_GET['action'] === 'check_online') {
     exit;
 }
 
-// --- 自動再生制御関数 ---
-function stopautoplay()
-{
-    exec('taskkill /FI "WINDOWTITLE eq karaokeautorun*"');
-}
-
-function startautoplay()
-{
-    if (checkautoplay() == 0) {
-        global $config_ini;
-        $execcmd = 'start "karaokeautorun" ' . urldecode($config_ini['autoplay_exec']);
-        exec($execcmd);
-    }
-}
-
-function checkautoplay()
-{
-    exec('tasklist /FI "WINDOWTITLE eq karaokeautorun*" | find /c ".exe"', $psresult);
-    return (int)($psresult[0] ?? 0);
-}
-
-function stopautoplaywithcheck()
-{
-    if (checkautoplay() != 0) {
-        stopautoplay();
-    }
-}
+// --- 自動再生制御関数 (アプリ向けの /api/autoplay.php と共用) ---
+require_once 'function_autoplay.php';
 
 // --- WireGuard 確認 ---
 function check_wireguard_running()
@@ -224,10 +199,7 @@ $l_karaokeautorunaction = $_REQUEST['karaokeautorunaction'] ?? 'none';
 $l_nextpage = $_REQUEST['nextpage'] ?? null;
 
 if ($l_karaokeautorunaction === 'start') {
-    $org_timeout = ini_get('default_socket_timeout');
-    ini_set('default_socket_timeout', 3);
-    @file_get_contents('http://localhost/autoplayctrl.php?karaokeautorunaction=start_exec');
-    ini_set('default_socket_timeout', $org_timeout);
+    autoplay_request_start();
 }
 if ($l_karaokeautorunaction === 'start_exec') {
     startautoplay();
