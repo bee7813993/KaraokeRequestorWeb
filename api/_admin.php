@@ -13,13 +13,21 @@
  */
 require_once __DIR__ . '/../configauth_class.php';
 
+/** 管理者の認証 (Basic 認証 admin + 設定画面パスワード) が通っているか。 */
+function api_is_admin()
+{
+    $auth_user = isset($_SERVER['PHP_AUTH_USER']) ? $_SERVER['PHP_AUTH_USER'] : '';
+    if ($auth_user !== 'admin') {
+        return false;
+    }
+    $configauth = new ConfigAuth();
+    return $configauth->check_auth($_SERVER['PHP_AUTH_PW'] ?? '');
+}
+
 /** 管理者でなければ 401 の JSON を返して終了する。 */
 function api_require_admin()
 {
-    $auth_user = isset($_SERVER['PHP_AUTH_USER']) ? $_SERVER['PHP_AUTH_USER'] : '';
-    $auth_pass = $_SERVER['PHP_AUTH_PW'] ?? '';
-    $configauth = new ConfigAuth();
-    if ($auth_user !== 'admin' || !$configauth->check_auth($auth_pass)) {
+    if (!api_is_admin()) {
         // WWW-Authenticate は付けない (ブラウザの認証ダイアログを出さない)
         api_error('管理者のパスワードが違います', 401);
     }

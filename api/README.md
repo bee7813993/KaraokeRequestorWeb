@@ -485,6 +485,18 @@ easyauth (`easypass`) も他の API と同じく必要。
 
 `{ "ok": true, "data": { "action": "...", "message": "利用者向けの結果の文", ... } }`
 
+### /api/autoplay.php — 自動再生の開始・停止
+
+自動再生プログラム (設定の「自動再生プログラム」) の状態と開始・停止。処理は Web の
+自動起動プログラム制御 (`autoplayctrl.php`) と同じ。対応サーバーは `capabilities` の
+`features.autoplay_control` が true。状態の取得は誰でもでき、開始・停止は管理者 (上の認証) か、
+設定の「自動再生制御の一般ユーザーへの公開」(`autoplay_show`) が有効なら誰でもできる。
+
+- GET: `{ "available": bool, "running": bool, "can_control": bool }`
+  (`available` は Windows で自動再生プログラムが設定されているとき true)
+- POST `action=start|stop`: 開始・停止して、そのあとの状態を同じ形で返す (+ `message`)。
+  使えない環境は 400、操作できない人は 403
+
 ---
 
 ## 既知の注意点
