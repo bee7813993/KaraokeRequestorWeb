@@ -294,26 +294,35 @@ if (is_numeric($selectid)) {
 
 }
 
-// ListerDB から曲情報 (song_name / lister_*) を取得して保存。
-// 新規・差し替えの両方で行う。差し替え (selectid) は曲が変わっている可能性があるため、
-// ListerDB に見つからない場合も旧曲の情報が残らないよう空で上書きする
-// ただし曲が同じままの変更 (キーや名前だけ) では触らない。入れ直すと「曲の情報を修正」で
-// 直した内容が ListerDB の値 (未登録なら空) に戻ってしまう。曲名が空の行は、予約した後で
-// ListerDB に登録されていることがあるので取り直す
-$keep_songinfo = is_numeric($selectid) && !empty($l_fullpath)
-    && ($request[0]['fullpath'] ?? '') === $l_fullpath
-    && !empty($request[0]['song_name']);
+// 曲情報 (song_name / lister_*) の初期値を決めて保存する。
+// - 予約の変更 (selectid) で、曲を選び直しておらず、予約に曲情報が入っている:
+//   その値を引き継ぐ (「曲の情報を修正」で直した値や、空にした項目もそのまま)
+// - 新規・曲の選び直し・曲情報がまだ入っていない予約: ListerDB から取得する。
+//   変更で見つからない場合は、前の曲の情報が残らないよう空にする
+// どちらの場合も、変更と同時に直した値はこのあと api/song_metadata.php で上書きされる
+$songinfo_keys = ['song_name', 'lister_artist', 'lister_work', 'lister_op_ed', 'lister_comment'];
 $lfd_row = false;
-if (!$keep_songinfo && !empty($l_fullpath) && array_key_exists('listerDBPATH', $config_ini)) {
+if (is_numeric($selectid)
+    && (string)($request[0]['fullpath'] ?? '') === (string)$l_fullpath
+    // パスの無い予約 (URL 指定・カラオケ配信など) は名前で同じ曲かを見分ける
+    && (!empty($l_fullpath) || $request[0]['songfile'] === $displayfilename)) {
+    $current = [];
+    foreach ($songinfo_keys as $key) {
+        $current[$key] = (string)($request[0][$key] ?? '');
+    }
+    if (implode('', $current) !== '') {
+        $lfd_row = $current;
+    }
+}
+if (!$lfd_row && !empty($l_fullpath) && array_key_exists('listerDBPATH', $config_ini)) {
     $lister_dbpath = urldecode($config_ini['listerDBPATH']);
     if (file_exists($lister_dbpath)) {
         require_once 'function_search_listerdb.php';
         $lfd_row = listerdb_lookup_songinfo($l_fullpath, $lister_dbpath);
     }
 }
-if (!$keep_songinfo && !$lfd_row && is_numeric($selectid)) {
-    $lfd_row = ['song_name' => '', 'lister_artist' => '', 'lister_work' => '',
-                'lister_op_ed' => '', 'lister_comment' => ''];
+if (!$lfd_row && is_numeric($selectid)) {
+    $lfd_row = array_fill_keys($songinfo_keys, '');
 }
 if ($lfd_row) {
     $db->exec(
