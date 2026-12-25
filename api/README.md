@@ -274,6 +274,16 @@ ListerDB 未設定時は 503。
 | `secret` | - | 1 = シークレット予約 |
 | `keychange` / `track` / `pause` / `audiodelay` / `duration` / `volume` | - | 各オプション |
 | `selectid` | - | 指定すると既存予約 id の差し替え |
+| `song_name` / `lister_artist` / `lister_work` / `lister_op_ed` / `lister_comment` | - | 曲情報。渡すとその値で保存する (下記) |
+
+曲情報は次の順で決まる。
+
+1. 渡された値。渡すときは 5 項目をそろえて渡す (無い項目は空として扱う。すべて空なら渡していないのと同じ)
+2. 差し替え (`selectid`) で曲を選び直していない場合は、予約に入っている値
+3. ListerDB の値。差し替えで見つからない場合は空
+
+差し替えで曲を選び直していないときは、予約に入っている値 (`/api/requests.php` の同名の項目) を渡す。
+利用者が直した値はここでは渡さず、予約のあとに `/api/song_metadata.php` へ送る (修正ログに記録するため)。
 
 補足: 「もう一度リクエスト」は保存済み `songfile` で `/api/search.php` を再検索し、
 ヒットした現在の `fullpath` を使って投稿する（フォルダ移動に強い方式）。

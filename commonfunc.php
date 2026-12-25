@@ -1056,6 +1056,85 @@ function makesongnamefromfilename($filename){
    return preg_replace($patstr, "$1", $str);
 }
 
+/**
+ * 曲情報 (曲名・歌手名・作品名・使われ方・補足説明) の 5 項目を取り出す。
+ * 1 つも入っていなければ null。$values は予約の行 (requesttable) か $_REQUEST。
+ */
+function songinfo_from($values)
+{
+    $info = [];
+    foreach (['song_name', 'lister_artist', 'lister_work', 'lister_op_ed', 'lister_comment'] as $key) {
+        $value = $values[$key] ?? '';
+        $info[$key] = is_scalar($value) ? (string)$value : '';
+    }
+    return implode('', $info) === '' ? null : $info;
+}
+
+/**
+ * 予約の変更で、曲を選び直していないか。
+ * カラオケ配信のファイルは背景動画 (BGV) で、選んでも曲は変わらないので、曲名で見分ける。
+ * パスの無い予約 (URL 指定など) も名前で見分ける。
+ *
+ * @param array  $request  変更する予約の行 (requesttable)
+ * @param string $kind     変更後の種別
+ * @param string $fullpath 変更後のファイルのパス
+ * @param array  $names    変更後の曲名 (ファイル名)。どれかが今の曲名と同じなら同じ曲とみなす
+ */
+function is_same_song_request($request, $kind, $fullpath, $names)
+{
+    $current_path = (string)($request['fullpath'] ?? '');
+    $is_haishin = $kind === 'カラオケ配信' && ($request['kind'] ?? '') === 'カラオケ配信';
+    if (!$is_haishin && ($current_path !== '' || (string)$fullpath !== '')) {
+        return $current_path === (string)$fullpath;
+    }
+    $current_name = trim((string)($request['songfile'] ?? ''));
+    return $current_name !== '' && in_array($current_name, array_map('trim', $names), true);
+}
+
+/**
+ * リクエスト確認画面: 曲を選び直していない変更 (BGV選択など) で、予約に入っている曲情報を
+ * 初期値としてフォームに入れる。exec.php は渡された値で保存する。
+ */
+function print_songinfo_inputs($request, $fullpath, $filename)
+{
+    $info = songinfo_from($request);
+    if ($info === null) {
+        return;
+    }
+    // 未再生のシークレット予約の曲情報は、ほかの人にも見える HTML に書かない
+    // (渡さなくても、exec.php が予約に入っている値を残す)
+    if ((int)($request['secret'] ?? 0) === 1
+        && in_array((string)($request['nowplaying'] ?? ''), ['', '1', '未再生'], true)) {
+        return;
+    }
+    $kind = $request['kind'] ?? '';
+    $is_haishin = $kind === 'カラオケ配信';
+    if (!is_same_song_request($request, $kind, $fullpath, [$is_haishin ? $request['songfile'] : $filename])) {
+        return;
+    }
+    foreach ($info as $key => $value) {
+        print '<input type="hidden" class="songinfo-input" name="' . $key . '" value="'
+            . htmlspecialchars($value, ENT_QUOTES, 'UTF-8') . '" />' . "\n";
+    }
+    if ($is_haishin) {
+        // カラオケ配信は曲名を書き換えられる。書き換えたら別の曲なので、前の曲の情報は渡さない
+        print <<<'EOT'
+<script>
+(function () {
+    var name = document.querySelector('textarea[name="filename"]');
+    var inputs = document.querySelectorAll('.songinfo-input');
+    name.addEventListener('input', function () {
+        for (var i = 0; i < inputs.length; i++) {
+            inputs[i].disabled = name.value !== name.defaultValue;
+        }
+    });
+})();
+</script>
+
+EOT;
+    }
+}
+
 function searchwordhistory($word,$filename = 'history.log'){
     date_default_timezone_set('Asia/Tokyo');
     $fp = fopen($filename, 'a');
