@@ -297,15 +297,21 @@ if (is_numeric($selectid)) {
 // ListerDB から曲情報 (song_name / lister_*) を取得して保存。
 // 新規・差し替えの両方で行う。差し替え (selectid) は曲が変わっている可能性があるため、
 // ListerDB に見つからない場合も旧曲の情報が残らないよう空で上書きする
+// ただし曲が同じままの変更 (キーや名前だけ) では触らない。入れ直すと「曲の情報を修正」で
+// 直した内容が ListerDB の値 (未登録なら空) に戻ってしまう。曲名が空の行は、予約した後で
+// ListerDB に登録されていることがあるので取り直す
+$keep_songinfo = is_numeric($selectid) && !empty($l_fullpath)
+    && ($request[0]['fullpath'] ?? '') === $l_fullpath
+    && !empty($request[0]['song_name']);
 $lfd_row = false;
-if (!empty($l_fullpath) && array_key_exists('listerDBPATH', $config_ini)) {
+if (!$keep_songinfo && !empty($l_fullpath) && array_key_exists('listerDBPATH', $config_ini)) {
     $lister_dbpath = urldecode($config_ini['listerDBPATH']);
     if (file_exists($lister_dbpath)) {
         require_once 'function_search_listerdb.php';
         $lfd_row = listerdb_lookup_songinfo($l_fullpath, $lister_dbpath);
     }
 }
-if (!$lfd_row && is_numeric($selectid)) {
+if (!$keep_songinfo && !$lfd_row && is_numeric($selectid)) {
     $lfd_row = ['song_name' => '', 'lister_artist' => '', 'lister_work' => '',
                 'lister_op_ed' => '', 'lister_comment' => ''];
 }
