@@ -163,7 +163,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_config'])) {
         );
     }
 
-    writeconfig2ini($config_ini, $configfile);
+    writeconfig2ini(config_ini_for_save($config_ini), $configfile);
 
     // pfwd.ini 更新：ホスト名・ユーザー接続ポート・pfwd接続ポート
     $pfwdplace_post = isset($_POST['pfwdplace']) && $_POST['pfwdplace'] !== ''

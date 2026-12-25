@@ -472,18 +472,29 @@ easyauth (`easypass`) も他の API と同じく必要。
                  "danger": true, "long_running": false } ] } }
 ```
 
-- `type`: `bool` / `choice` / `text` / `textarea` / `number` / `range` / `color` / `datetime` / `path` / `command`
+- `type`: `bool` / `choice` / `text` / `textarea` / `number` / `range` / `color` / `datetime` / `path` / `command` / `secret`
 - `value`: `bool` は true/false、`number`・`range` は数、それ以外は文字 (URL デコード済み)
 - `choices`: `choice` の選択肢。`bool` では切り替えの表示名 (1 つ目がオン) を返すことがある
+- `secret` はパスワード類。今の値は返さず `value` は常に `""` で、設定済みかどうかを `is_set` で返す。
+  `max_length` は長さの上限
+- `role` は、変えたときにアプリ側の保存も合わせる項目の印。`admin_password` (この API の認証に使う
+  パスワード) と `easyauth_word` (`easypass` で送るキーワード)
 - `min` / `max` / `step` / `placeholder` は必要な項目だけ
 - 項目の分類・見出し・説明は `admin_settings_schema.php` / `admin_settings_groups.php` で決める
-  (アプリは返した順に並べるので、項目を足してもアプリの更新は要らない)。パスワード類は含めない
+  (アプリは返した順に並べるので、項目を足してもアプリの更新は要らない)
 
 ### POST /api/admin_config.php — 保存
 
 `values` に変えた項目だけを JSON で送る (`{"nonamerequest": true, "reloadtime": 30}`)。
 定義に無いキーや形の合わない値があれば 400 で全体を断る (一部だけ保存はしない)。
 保存後は GET と同じ応答を返す。
+
+- `secret` は、新しい値を送ると変更、`""` を送ると消去。設定画面パスワードと簡易認証キーワードは
+  半角の英数字と `.` `_` `-` だけ (保存した URL エンコード済みの文字とそのまま比べるため)。
+  config.ini が別の値に読み替える言葉 (`none` `off` `yes` など) と `0` も断る
+- 設定画面パスワードを変えたら、次の要求からは新しいパスワードで認証する
+- 簡易認証を有効にすると、送られた `easypass` では入れなくなるときは 400 で断る
+  (`useeasyauth_word` を一緒に変えるなら受け付ける)
 
 ### POST /api/admin_action.php — リクエストリストの操作
 

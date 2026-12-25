@@ -16,7 +16,7 @@ foreach (['SSID', 'wifipass'] as $_key) {
     }
 }
 if ($change_counter > 0) {
-    writeconfig2ini($config_ini, $configfile);
+    writeconfig2ini(config_ini_for_save($config_ini), $configfile);
 }
 
 // --- QRサイズ ---

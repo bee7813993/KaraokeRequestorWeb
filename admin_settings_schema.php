@@ -8,16 +8,21 @@
  *
  * 項目の書き方 (admin_settings_groups の items):
  *   key      config.ini のキー
- *   type     bool / choice / text / textarea / number / range / color / datetime / path / command
+ *   type     bool / choice / text / textarea / number / range / color / datetime / path / command / secret
  *   label    見出し / help 説明 (任意) / section 分類の中の小見出し (任意)
  *   default  config.ini にキーが無いときの値 (設定画面の表示と同じにする)
  *   bool:    on / off = 保存する値 (既定 '1' / '2')。on と同じ値ならオン。
  *            labels = [オンの表示名, オフの表示名] (任意。アプリの切り替えの文字)
  *   choice:  choices = [保存する値 => 表示名, ...]
  *   number / range: min / max / step
+ *   secret:  パスワード類。今の値はアプリへ返さず、設定済みかどうかだけを返す。
+ *            chars = 使える文字 ('word' 半角英数字と . _ - / 'ascii' 空白以外の半角文字)、
+ *            max_length = 長さの上限
+ *   role     変えたときにアプリ側の保存も合わせる項目の印 (任意)
+ *            admin_password (設定画面パスワード) / easyauth_word (簡易認証キーワード)
  *   placeholder (任意)
  *
- * 値は config.ini に URL エンコードして保存する (設定画面の保存と同じ)。パスワード類は扱わない。
+ * 値は config.ini に URL エンコードして保存する (設定画面の保存と同じ)。
  */
 
 /** リクエストリストの操作 (/api/admin_action.php の action) */
@@ -76,6 +81,9 @@ function admin_settings_raw($config_ini, $key)
 /** 項目の今の値 (アプリへ返す形: bool は true/false、number・range は数、それ以外は文字) */
 function admin_settings_value($item, $config_ini)
 {
+    if ($item['type'] === 'secret') {
+        return ''; // パスワード類の値は返さない (admin_settings_is_set で設定済みかだけ返す)
+    }
     if (isset($item['read']) && is_callable($item['read'])) {
         return call_user_func($item['read'], $config_ini, $item);
     }
@@ -104,6 +112,56 @@ function admin_settings_value($item, $config_ini)
             }
             return $raw;
     }
+}
+
+/** パスワード類の項目が設定済みか (照合する側と同じく、空と "0" は未設定) */
+function admin_settings_is_set($item, $config_ini)
+{
+    return isset($config_ini[$item['key']]) && !is_array($config_ini[$item['key']])
+        && !empty($config_ini[$item['key']]);
+}
+
+/**
+ * パスワード類の新しい値を確かめる。使えないときは理由、使えるなら null。
+ *
+ * 設定画面パスワードと簡易認証キーワードは、保存した URL エンコード済みの文字とそのまま
+ * 比べているため、エンコードで変わらない文字 (word) だけを受け付ける。
+ * また config.ini の読み込みは none / off / yes などの言葉を空や 1 に変えるので、
+ * 書いて読み直しても同じ値になるかを確かめる (空になると、認証なしの状態になってしまう)。
+ */
+function admin_settings_secret_problem($item, $value)
+{
+    $word = ($item['chars'] ?? 'word') === 'word';
+    if (!preg_match($word ? '/^[A-Za-z0-9._-]+$/D' : '/^[\x21-\x7E]+$/D', $value)) {
+        return $word ? '使えるのは半角の英数字と . _ - だけです' : '使えるのは空白以外の半角文字だけです';
+    }
+    if (isset($item['max_length']) && strlen($value) > $item['max_length']) {
+        return $item['max_length'] . ' 文字までにしてください';
+    }
+    $stored = urlencode($value);
+    $reread = @parse_ini_string('v=' . $stored);
+    if (empty($stored) || !is_array($reread) || ($reread['v'] ?? null) !== $stored) {
+        return 'この言葉は使えません。別の値にしてください';
+    }
+    return null;
+}
+
+/**
+ * 簡易認証を有効にする変更で、要求した端末が入れなくなるか。
+ * キーワードを一緒に変えるときは、アプリが新しいキーワードに合わせるので止めない。
+ *
+ * @param array    $changes  admin_settings_encode_values の結果
+ * @param EasyAuth $easyauth
+ */
+function admin_settings_easyauth_locks_out($changes, $easyauth)
+{
+    if (($changes['useeasyauth'] ?? '') != 1 || array_key_exists('useeasyauth_word', $changes)) {
+        return false;
+    }
+    if (($_SERVER['SERVER_NAME'] ?? '') === 'localhost') {
+        return false; // localhost でのアクセスは簡易認証を通らない (EasyAuth と同じ)
+    }
+    return !$easyauth->check_easypassword((string)($_REQUEST['easypass'] ?? ''));
 }
 
 /**
@@ -170,6 +228,20 @@ function admin_settings_encode_values($values, $config_ini, &$errors)
                 }
                 $stored = $value;
                 break;
+            case 'secret':
+                if (!is_string($value)) {
+                    $errors[] = $label . ': 文字で指定してください';
+                    continue 2;
+                }
+                if ($value !== '') { // 空は消去
+                    $problem = admin_settings_secret_problem($item, $value);
+                    if ($problem !== null) {
+                        $errors[] = $label . ': ' . $problem;
+                        continue 2;
+                    }
+                }
+                $stored = $value;
+                break;
             default: // text / textarea / path / command
                 if (!is_string($value)) {
                     $errors[] = $label . ': 文字で指定してください';
@@ -221,7 +293,10 @@ function admin_settings_response($config_ini)
                     ['value' => (string)($item['off'] ?? '2'), 'label' => $item['labels'][1]],
                 ];
             }
-            foreach (['min', 'max', 'step', 'placeholder'] as $opt) {
+            if ($item['type'] === 'secret') {
+                $out['is_set'] = admin_settings_is_set($item, $config_ini);
+            }
+            foreach (['min', 'max', 'step', 'placeholder', 'max_length', 'role'] as $opt) {
                 if (isset($item[$opt])) {
                     $out[$opt] = $item[$opt];
                 }
