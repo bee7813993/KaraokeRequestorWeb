@@ -26,6 +26,8 @@
  *       "new_request_list": bool, // スワイプ版リクエストリスト
  *       "new_search_ui":  bool,   // BS5 検索UI
  *       "metadata_edit":  bool,   // 曲情報の修正 (/api/song_metadata.php)
+ *       "admin_config":   bool,   // 管理者設定 (/api/admin_config.php・/api/admin_action.php)
+ *       "autoplay_control": bool, // 自動再生の開始・停止 (/api/autoplay.php)
  *       "preview":        bool    // 検索結果の動画プレビュー (preview_video_stream.php)。
  *                                 // ローカル接続=常に可 / オンライン=online_preview 設定次第
  *     },
@@ -89,6 +91,10 @@ $features = [
     'new_search_ui'    => configbool('usenewsearchui',      false),
     // 曲情報の修正 (/api/song_metadata.php)。旧サーバーではキー欠落 = アプリ側は非表示
     'metadata_edit'    => true,
+    // 管理者設定 (/api/admin_config.php・/api/admin_action.php)。旧サーバーではキー欠落 = 非対応
+    'admin_config'     => true,
+    // 自動再生の開始・停止 (/api/autoplay.php)。旧サーバーではキー欠落 = 非対応
+    'autoplay_control' => true,
 ];
 
 $player = [
