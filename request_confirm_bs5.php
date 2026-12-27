@@ -713,6 +713,9 @@ print '</div>';
 }
 if(is_numeric($selectid)){
 print '<input type="hidden" name="selectid" id="selectid"  value='.$selectid.' />'."\n";
+if(!empty($selectrequest)){
+    print_songinfo_inputs($selectrequest[0], $fullpath, $filename);
+}
 }
 
 if($shop_karaoke == 1){

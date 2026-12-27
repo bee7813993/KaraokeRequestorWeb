@@ -294,11 +294,17 @@ if (is_numeric($selectid)) {
 
 }
 
-// ListerDB から曲情報 (song_name / lister_*) を取得して保存。
-// 新規・差し替えの両方で行う。差し替え (selectid) は曲が変わっている可能性があるため、
-// ListerDB に見つからない場合も旧曲の情報が残らないよう空で上書きする
-$lfd_row = false;
-if (!empty($l_fullpath) && array_key_exists('listerDBPATH', $config_ini)) {
+// 曲情報 (song_name / lister_*) を決めて保存する。優先順は次のとおり
+// 1. 渡された値 (予約の変更では、予約に入っている値を画面やアプリが初期値として渡す)
+// 2. 予約の変更で、渡されず、曲を選び直していない: 予約に入っている値 (渡さない版のアプリなど)
+// 3. ListerDB の値。変更で見つからない場合は、前の曲の情報が残らないよう空にする
+// 変更と同時に直した値は、このあと api/song_metadata.php で保存される (修正ログに残すため)
+$lfd_row = songinfo_from($_REQUEST);
+if (!$lfd_row && is_numeric($selectid)
+    && is_same_song_request($request[0] ?? [], $l_kind, $l_fullpath, [$l_filename, $displayfilename])) {
+    $lfd_row = songinfo_from($request[0]);
+}
+if (!$lfd_row && !empty($l_fullpath) && array_key_exists('listerDBPATH', $config_ini)) {
     $lister_dbpath = urldecode($config_ini['listerDBPATH']);
     if (file_exists($lister_dbpath)) {
         require_once 'function_search_listerdb.php';
