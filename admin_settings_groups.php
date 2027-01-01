@@ -6,8 +6,6 @@
  * 値・既定値は設定画面 (init.php) と kara_config.php の既定値に合わせている。
  *
  * アプリには出さない設定 (設定画面 (Web) で変える):
- *   - パスワード類: configpass / useeasyauth_word / google_client_secret / google_relay_secret
- *   - Google 同期設定 (google_*): 読み込み時に URL デコードされる特殊な保存のため
  *   - 一覧の形の設定: 別部屋URL (roomno / roomurl / roomurlshow)、ピックアップ曲リスト
  *     (limitlistname / limitlistfile)、検索画面に表示する項目と並び順 (searchitem / searchitem_o)
  *   - 背景画像の登録・削除 (bgimage / bgimage_mobile)
@@ -30,6 +28,12 @@ function admin_settings_session_end_items($n)
             'label' => 'この時刻に小休止を入れる',
             'labels' => ['入れる', '入れない'], 'default' => false],
     ];
+}
+
+/** Google 同期の値 (kara_config.php が読み込み時にデコード済みなので、もう一度デコードしない) */
+function admin_settings_read_google($config_ini, $item)
+{
+    return (string)($config_ini[$item['key']] ?? '');
 }
 
 function admin_settings_groups()
@@ -276,13 +280,22 @@ function admin_settings_groups()
         [
             'id' => 'access',
             'title' => '接続と連携',
-            'description' => '簡易認証・インターネット接続・コメントサーバー・ビンゴ。簡易認証のキーワードは設定画面 (Web) で変えてください。',
+            'description' => 'パスワード・インターネット接続・コメントサーバー・ビンゴ・Google 同期。',
             'items' => [
-                ['key' => 'useeasyauth', 'type' => 'bool', 'label' => '簡易認証',
-                    'help' => '有効にすると、サーバー PC 以外からのアクセスにキーワードが要ります。'
-                        . 'このアプリの接続設定の「かんたん認証パスワード」も合わせてください。',
+                ['key' => 'configpass', 'type' => 'secret', 'section' => 'パスワード', 'label' => '設定画面パスワード',
+                    'help' => '管理者設定と Web の設定画面に入るときのパスワードです。半角の英数字と . _ - が使えます。'
+                        . '消すと、だれでも設定を変えられるようになります。'
+                        . '変えると、この端末に保存したパスワードも新しいものに合わせます。',
+                    'chars' => 'word', 'max_length' => 64, 'role' => 'admin_password'],
+                ['key' => 'useeasyauth', 'type' => 'bool', 'section' => 'パスワード', 'label' => '簡易認証',
+                    'help' => '有効にすると、部屋につなぐときに下のキーワードが要ります。',
                     'labels' => ['使用する', '使用しない'], 'default' => false],
-                ['key' => 'connectinternet', 'type' => 'bool', 'label' => 'インターネット接続',
+                ['key' => 'useeasyauth_word', 'type' => 'secret', 'section' => 'パスワード', 'label' => '簡易認証キーワード',
+                    'help' => '半角の英数字と . _ - が使えます。消すと、簡易認証を使用していてもキーワードなしでつなげます。'
+                        . '変えると、この端末の接続設定も新しいキーワードに合わせます。'
+                        . 'ほかの人は、新しいキーワードでつなぎ直す必要があります。',
+                    'chars' => 'word', 'max_length' => 64, 'role' => 'easyauth_word'],
+                ['key' => 'connectinternet', 'type' => 'bool', 'section' => '接続', 'label' => 'インターネット接続',
                     'help' => '「使用しない」にすると、インターネット接続が前提の機能を無効にします。',
                     'labels' => ['使用する', '使用しない'], 'default' => true],
                 ['key' => 'commenturl_base', 'type' => 'choice', 'section' => 'コメントサーバー',
@@ -294,10 +307,25 @@ function admin_settings_groups()
                     ], 'default' => 'http://localhost/cms/r.php'],
                 ['key' => 'commentroom', 'type' => 'text', 'section' => 'コメントサーバー',
                     'label' => 'コメントのルーム名 (半角英数字 8 文字まで)', 'default' => '1000'],
-                ['key' => 'helpurl', 'type' => 'text', 'label' => 'ヘルプの URL',
+                ['key' => 'helpurl', 'type' => 'text', 'section' => 'そのほか', 'label' => 'ヘルプの URL',
                     'help' => '使わないときは空欄。', 'default' => ''],
-                ['key' => 'usebingo', 'type' => 'bool', 'label' => 'ビンゴ表示機能',
+                ['key' => 'usebingo', 'type' => 'bool', 'section' => 'そのほか', 'label' => 'ビンゴ表示機能',
                     'labels' => ['使用する', '使用しない'], 'default' => false],
+                ['key' => 'google_client_id', 'type' => 'text', 'section' => 'Google 同期', 'label' => 'Google Client ID',
+                    'help' => 'マイページのデータを Google Drive に保存して、複数のサーバーで共有する機能の設定です。',
+                    'placeholder' => '123456789-xxxx.apps.googleusercontent.com',
+                    'read' => 'admin_settings_read_google'],
+                ['key' => 'google_client_secret', 'type' => 'secret', 'section' => 'Google 同期',
+                    'label' => 'Google Client Secret',
+                    'help' => '中継サーバー側に設定しているときは空のままにします。',
+                    'chars' => 'ascii', 'max_length' => 512],
+                ['key' => 'google_relay_url', 'type' => 'text', 'section' => 'Google 同期', 'label' => '中継サーバーの URL',
+                    'placeholder' => 'https://ykr.moe/mypage_google_callback.php',
+                    'read' => 'admin_settings_read_google'],
+                ['key' => 'google_relay_secret', 'type' => 'secret', 'section' => 'Google 同期',
+                    'label' => '中継シークレット',
+                    'help' => '中継サーバーとこのサーバーで共有する秘密の鍵です。中継サーバーの管理者から受け取ってください。',
+                    'chars' => 'ascii', 'max_length' => 512],
             ],
         ],
         [

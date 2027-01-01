@@ -2308,6 +2308,22 @@ function print_bg_style_block($is_bs5 = false) {
     }
 }
 
+/**
+ * 読み込んだあとの $config_ini を config.ini へ書き戻せる形にする。
+ * Google 同期の値だけは kara_config.php が読み込み時に URL デコードしているため、保存の形
+ * (URL エンコード) に戻す。デコードされたまま書くと、値に = などがあるとき config.ini 全体が
+ * 読めなくなり、すべての設定 (設定画面パスワードも) が既定値に戻ってしまう。
+ */
+function config_ini_for_save($config_ini)
+{
+    foreach (['google_client_id', 'google_client_secret', 'google_relay_url', 'google_relay_secret'] as $key) {
+        if (isset($config_ini[$key]) && !is_array($config_ini[$key])) {
+            $config_ini[$key] = urlencode($config_ini[$key]);
+        }
+    }
+    return $config_ini;
+}
+
 function writeconfig2ini($config_ini,$configfile)
 {
   $fp = fopen($configfile, 'w');

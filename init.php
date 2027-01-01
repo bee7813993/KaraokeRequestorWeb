@@ -268,7 +268,7 @@ if (isset($newconfig['usev2ui'])) {
 }
 
 // $config_ini['roomurl'] = array();
-$config_ini_new = array_merge($config_ini,$newconfig);
+$config_ini_new = array_merge(config_ini_for_save($config_ini),$newconfig);
 
 if(!empty($config_ini_new) ){
     $change_counter++;
